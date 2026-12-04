@@ -155,7 +155,7 @@ footer{background:#0d263e;color:#c8d7e1;padding:34px 24px}.footinner{max-width:1
    </form>
   </div>
  </section>
- <section class="section" id="admin">
+ <div class="form-shell" style="margin:20px 0">   <h3>Проверить статус заявления</h3>   <p class="muted">Введите код отслеживания.</p>   <input id="trackingInput" type="text" placeholder="Код отслеживания">   <button class="btn" id="trackingButton" type="button">Проверить статус</button>   <p id="trackingMessage" class="muted"></p> </div>
   <div class="admin-wrap">
    <h3>Администрация · Центр рассмотрения заявлений</h3>
    <p class="muted" style="color:#c3d4df">Управление доступностью услуг и обработка поступивших обращений.</p>
@@ -287,12 +287,12 @@ footer{background:#0d263e;color:#c8d7e1;padding:34px 24px}.footinner{max-width:1
  $('applicationForm').addEventListener('submit',async e=>{
   e.preventDefault(); const type=$('serviceType').value;
   if(!statuses[type]){showMessage('formMessage','Приём заявлений по этой категории сейчас закрыт.');return}
-  const payload={service_type:type,full_name:$('appName').value.trim(),game_nick:$('appNick').value.trim(),citizenship:$('appCitizenship').value.trim(),reason:$('appReason').value.trim(),extra:$('appExtra').value.trim()||null,visa_type:type==='visa'?$('visaType').value:null,visa_duration:type==='visa'?$('visaDuration').value:null};
+  const trackingToken = Array.from(crypto.getRandomValues(new Uint8Array(24))).map(b => b.toString(16).padStart(2, '0')).join(''); const payload={service_type:type,tracking_token:trackingToken,full_name:$('appName').value.trim(),game_nick:$('appNick').value.trim(),citizenship:$('appCitizenship').value.trim(),reason:$('appReason').value.trim(),extra:$('appExtra').value.trim()||null,visa_type:type==='visa'?$('visaType').value:null,visa_duration:type==='visa'?$('visaDuration').value:null};
   const button=e.target.querySelector('button[type="submit"]');button.disabled=true;showMessage('formMessage','Отправляем заявление…');
   const {error}=await db.from('applications').insert(payload);
   button.disabled=false;
   if(error){   console.error('Ошибка Supabase:', error);   showMessage('formMessage', 'Ошибка: ' + error.message + ' | Код: ' + error.code);   return; }
-  e.target.reset();syncVisa();showMessage('formMessage','Заявление успешно отправлено.');
+  e.target.reset(); syncVisa(); showMessage('formMessage','Заявление отправлено! Ваш код отслеживания: '+trackingToken+'. Сохраните его для проверки статуса.');
  });
  $('adminLoginForm').addEventListener('submit',async e=>{
   e.preventDefault();showMessage('adminLoginMessage','Выполняется вход…');
@@ -312,7 +312,7 @@ footer{background:#0d263e;color:#c8d7e1;padding:34px 24px}.footinner{max-width:1
   const user=session?.user;
   if(user&&user.id===ADMIN_UID){setAdminUI(user)}else if(isAdmin){setAdminUI(null)}
  });
- renderStatuses();syncVisa();loadStatuses();verifySession();
+ $('trackingButton').addEventListener('click', async () => {   const token = $('trackingInput').value.trim();   const message = $('trackingMessage');    if (!token) {     message.textContent = 'Введите код отслеживания.';     return;   }    message.textContent = 'Проверяем...';    const { data, error } = await db.rpc(     'lookup_application_status',     { p_token: token }   );    if (error) {     console.error(error);     message.textContent = 'Ошибка проверки статуса.';     return;   }    if (!data || !data.length) {     message.textContent = 'Заявление не найдено.';     return;   }    const app = data[0];   message.textContent =     'Статус: ' + app.status +     '. Дата подачи: ' +     new Date(app.created_at).toLocaleString('ru-RU'); });  renderStatuses();syncVisa();loadStatuses();verifySession();
 })();
 </script>
 
