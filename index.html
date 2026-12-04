@@ -291,7 +291,7 @@ footer{background:#0d263e;color:#c8d7e1;padding:34px 24px}.footinner{max-width:1
   const button=e.target.querySelector('button[type="submit"]');button.disabled=true;showMessage('formMessage','Отправляем заявление…');
   const {error}=await db.from('applications').insert(payload);
   button.disabled=false;
-  if(error){console.error(error);showMessage('formMessage','Не удалось отправить заявление. Проверьте подключение и настройки базы данных.');return}
+  if(error){   console.error('Ошибка Supabase:', error);   showMessage('formMessage', 'Ошибка: ' + error.message + ' | Код: ' + error.code);   return; }
   e.target.reset();syncVisa();showMessage('formMessage','Заявление успешно отправлено.');
  });
  $('adminLoginForm').addEventListener('submit',async e=>{
