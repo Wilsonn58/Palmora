@@ -135,10 +135,9 @@ footer{background:#0d263e;color:#c8d7e1;padding:34px 24px}.footinner{max-width:1
    <article class="service-card"><span class="status on" id="badge-citizenship">Приём открыт</span><h3>Гражданство</h3><p>Заявление о предоставлении гражданства Республики Пальмора.</p><button class="btn" type="button" onclick="chooseService('citizenship')">Подать заявление</button></article>
    <article class="service-card"><span class="status on" id="badge-visa">Приём открыт</span><h3>Виза</h3><p>Выберите цель визита и желаемый срок пребывания.</p><button class="btn" type="button" onclick="chooseService('visa')">Подать заявление</button></article>
   </div>
-  <div class="form-shell" id="applicationFormShell" style="margin-top:20px;display:none">
+  <div class="form-shell" id="applicationFormShell" style="margin-top:20px">
    <h3 style="font:700 22px Georgia,serif;color:var(--navy);margin:0 0 6px">Электронное заявление</h3>
-   <p class="muted" style="margin-top:0">Заполните обязательные поля. Заявление будет отправлено в электронную систему приёма обращений.</p>
-   <button class="admin-btn" type="button" id="closeApplicationForm" style="margin:0 0 14px">Скрыть форму</button>
+   <p class="muted" style="margin-top:0">Заполните все обязательные поля. Заявление будет сохранено в этом браузере в демонстрационном режиме.</p>
    <form id="applicationForm">
     <div class="form-grid">
      <div class="field"><label for="serviceType">Тип обращения *</label><select id="serviceType" required><option value="residence">Вид на жительство</option><option value="citizenship">Гражданство</option><option value="visa">Виза</option></select></div>
@@ -159,17 +158,12 @@ footer{background:#0d263e;color:#c8d7e1;padding:34px 24px}.footinner{max-width:1
   <div class="admin-wrap">
    <h3>Администрация · Центр рассмотрения заявлений</h3>
    <p class="muted" style="color:#c3d4df">Управление доступностью услуг и обработка поступивших обращений.</p>
-   <div id="adminLogin" class="form-shell" style="max-width:520px;margin:18px 0;background:#fff;color:var(--ink)">
-    <h4 style="margin:0 0 12px;color:var(--navy)">Вход администратора</h4>
-    <form id="adminLoginForm">
-     <div class="field"><label for="adminEmail">Электронная почта</label><input id="adminEmail" type="email" autocomplete="username" required></div>
-     <div class="field"><label for="adminPassword">Пароль</label><input id="adminPassword" type="password" autocomplete="current-password" required></div>
-     <button class="btn" type="submit">Войти</button> <span id="adminLoginMessage" class="muted" aria-live="polite"></span>
-    </form>
-   </div>
-   <div id="adminLoggedIn" style="display:none;margin:16px 0">
-    <span id="adminIdentity" style="color:#d9e8f1"></span>
-    <button class="admin-btn" type="button" id="adminLogout">Выйти</button>
+   <div class="admin-note"><strong>Режим демонстрации:</strong> данные сохраняются только в браузере и на устройстве, где отправлена форма. GitHub Pages не передаёт заявки между разными посетителями. Для общей админки с заявками от всех игроков потребуется подключить серверную базу данных.</div>
+   <div class="admin-actions">
+    <button class="admin-btn primary" type="button" id="adminToggle">Открыть панель администратора</button>
+    <button class="admin-btn" type="button" id="exportApps">Экспорт заявок JSON</button>
+    <button class="admin-btn" type="button" id="importApps">Импорт заявок JSON</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
    </div>
    <div class="admin-panel" id="adminPanel">
     <h3 style="color:var(--navy)">Настройки приёма заявлений</h3>
@@ -193,126 +187,60 @@ footer{background:#0d263e;color:#c8d7e1;padding:34px 24px}.footinner{max-width:1
  <p>© 2026 · Демонстрационный сайт вымышленной игровой республики</p>
 </div></footer>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function(){
  const TYPES={residence:'Вид на жительство',citizenship:'Гражданство',visa:'Виза'};
- const SUPABASE_URL='https://idxzphaluowafiigmong.supabase.co';
- const SUPABASE_PUBLISHABLE_KEY='sb_publishable_KA_Y2i4U8SWYsyZZ-4GZ6Q_P8L3q4fb';
- const ADMIN_UID='067c258f-6aee-49b0-a801-0b1d1851f6cc';
+ const STORAGE_APPS='palmora_demo_applications_v1';
+ const STORAGE_STATUS='palmora_demo_service_status_v1';
  const $=id=>document.getElementById(id);
- const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
- let statuses={residence:true,citizenship:true,visa:true};
- let apps=[];
- let isAdmin=false;
+ let apps=load(STORAGE_APPS,[]);
+ let statuses=load(STORAGE_STATUS,{residence:true,citizenship:true,visa:true});
+ function load(k,f){try{const v=JSON.parse(localStorage.getItem(k));return v===null?f:v}catch(e){return f}}
+ function save(){localStorage.setItem(STORAGE_APPS,JSON.stringify(apps));localStorage.setItem(STORAGE_STATUS,JSON.stringify(statuses))}
  function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
- function showMessage(id,msg){$(id).textContent=msg||''}
  function renderStatuses(){
   Object.keys(TYPES).forEach(k=>{
-   const open=!!statuses[k], badge=$('badge-'+k), card=badge.closest('.service-card'), button=card.querySelector('button');
-   badge.className='status '+(open?'on':'off'); badge.textContent=open?'Приём открыт':'Приём закрыт';
-   button.disabled=!open; button.style.opacity=open?'1':'.45'; button.textContent=open?'Подать заявление':'Приём закрыт';
-   const toggle=$('toggle-'+k); if(toggle)toggle.checked=open;
+   const open=!!statuses[k], badge=$('badge-'+k), toggle=$('toggle-'+k);
+   badge.className='status '+(open?'on':'off');badge.textContent=open?'Приём открыт':'Приём закрыт';
+   if(toggle)toggle.checked=open;
+   const card=badge.closest('.service-card'), button=card.querySelector('button');
+   button.disabled=!open;button.style.opacity=open?'1':'.45';button.textContent=open?'Подать заявление':'Приём закрыт';
   });
- }
- async function loadStatuses(){
-  const {data,error}=await db.from('service_settings').select('service_type,is_open');
-  if(error){console.error(error);return}
-  (data||[]).forEach(row=>{if(Object.prototype.hasOwnProperty.call(TYPES,row.service_type))statuses[row.service_type]=!!row.is_open});
-  renderStatuses();
- }
- async function loadApps(){
-  if(!isAdmin)return;
-  const {data,error}=await db.from('applications').select('*').order('created_at',{ascending:false});
-  if(error){$('applicationList').innerHTML='<p class="muted">Не удалось загрузить заявления: '+esc(error.message)+'</p>';return}
-  apps=data||[]; renderApps();
  }
  function renderApps(){
   const root=$('applicationList');
-  if(!apps.length){root.innerHTML='<div class="empty-state">Заявлений пока нет.</div>';return}
-  root.innerHTML=apps.map(a=>{
-   const type=a.service_type;
-   const created=a.created_at?new Date(a.created_at).toLocaleString('ru-RU'):'';
-   return `<article class="application-card">
-    <h4>${esc(TYPES[type]||type)} · ${esc(a.full_name)}</h4>
-    <div class="muted">№ ${esc(a.id)} · ${esc(created)} · Игровой ник: ${esc(a.game_nick)}</div>
+  if(!apps.length){root.innerHTML='<div class="empty-state">Заявлений пока нет на этом устройстве.</div>';return}
+  root.innerHTML=apps.slice().reverse().map(a=>`
+   <article class="application-card">
+    <h4>${esc(TYPES[a.type]||a.type)} · ${esc(a.name)}</h4>
+    <div class="muted">№ ${esc(a.id)} · ${esc(a.created)} · Игровой ник: ${esc(a.nick)}</div>
     <p><b>Гражданство:</b> ${esc(a.citizenship)}</p>
-    ${type==='visa'?`<p><b>Виза:</b> ${esc(a.visa_type)} · <b>Срок:</b> ${esc(a.visa_duration)}</p>`:''}
-    <p><b>О себе / цель:</b><br>${esc(a.reason).replace(/\n/g,'<br>')}</p>
-    ${a.extra?`<p><b>Дополнительно:</b><br>${esc(a.extra).replace(/\n/g,'<br>')}</p>`:''}
+    ${a.type==='visa'?`<p><b>Виза:</b> ${esc(a.visaType)} · <b>Срок:</b> ${esc(a.duration)}</p>`:''}
+    <p><b>О себе / цель:</b><br>${esc(a.reason).replace(/\\n/g,'<br>')}</p>
+    ${a.extra?`<p><b>Дополнительно:</b><br>${esc(a.extra).replace(/\\n/g,'<br>')}</p>`:''}
     <div class="admin-actions">
      <label class="muted">Решение: <select data-status="${esc(a.id)}"><option value="На рассмотрении" ${a.status==='На рассмотрении'?'selected':''}>На рассмотрении</option><option value="Одобрено" ${a.status==='Одобрено'?'selected':''}>Одобрено</option><option value="Отклонено" ${a.status==='Отклонено'?'selected':''}>Отклонено</option></select></label>
      <button class="admin-btn danger" type="button" data-delete="${esc(a.id)}">Удалить</button>
     </div>
-   </article>`;
-  }).join('');
-  root.querySelectorAll('[data-status]').forEach(el=>el.addEventListener('change',async()=>{
-   const {error}=await db.from('applications').update({status:el.value}).eq('id',el.dataset.status);
-   if(error){alert('Не удалось изменить статус: '+error.message);await loadApps()}
-  }));
-  root.querySelectorAll('[data-delete]').forEach(el=>el.addEventListener('click',async()=>{
-   if(!confirm('Удалить это заявление?'))return;
-   const {error}=await db.from('applications').delete().eq('id',el.dataset.delete);
-   if(error){alert('Не удалось удалить заявление: '+error.message);return}
-   await loadApps();
-  }));
- }
- function setAdminUI(user){
-  isAdmin=!!user;
-  $('adminLogin').style.display=isAdmin?'none':'block';
-  $('adminLoggedIn').style.display=isAdmin?'block':'none';
-  $('adminPanel').classList.toggle('visible',isAdmin);
-  if(isAdmin){$('adminIdentity').textContent='Вы вошли как администратор';loadApps()}
- }
- async function verifySession(){
-  const {data}=await db.auth.getSession();
-  const user=data.session?.user;
-  if(user&&user.id===ADMIN_UID){setAdminUI(user)}
-  else {if(user)await db.auth.signOut();setAdminUI(null)}
+   </article>`).join('');
+  root.querySelectorAll('[data-status]').forEach(el=>el.addEventListener('change',()=>{const a=apps.find(x=>x.id===el.dataset.status);if(a){a.status=el.value;save()}}));
+  root.querySelectorAll('[data-delete]').forEach(el=>el.addEventListener('click',()=>{if(confirm('Удалить это заявление?')){apps=apps.filter(x=>x.id!==el.dataset.delete);save();renderApps()}}));
  }
  function syncVisa(){const isVisa=$('serviceType').value==='visa';$('visaTypeField').style.display=isVisa?'flex':'none';$('visaDurationField').style.display=isVisa?'flex':'none';$('visaType').required=isVisa;$('visaDuration').required=isVisa}
- window.chooseService=function(type){
-  if(!statuses[type]){alert('Приём заявлений по этой категории сейчас закрыт.');return}
-  $('serviceType').value=type;
-  syncVisa();
-  $('applicationFormShell').style.display='block';
-  $('applicationFormShell').scrollIntoView({behavior:'smooth',block:'start'});
-  $('appName').focus();
- };
- $('closeApplicationForm').addEventListener('click',()=>{
-  $('applicationFormShell').style.display='none';
-  showMessage('formMessage','');
- });
+ window.chooseService=function(type){$('serviceType').value=type;syncVisa();$('applicationFormShell').scrollIntoView({behavior:'smooth',block:'start'});$('appName').focus()};
  $('serviceType').addEventListener('change',syncVisa);
- $('applicationForm').addEventListener('submit',async e=>{
-  e.preventDefault(); const type=$('serviceType').value;
-  if(!statuses[type]){showMessage('formMessage','Приём заявлений по этой категории сейчас закрыт.');return}
-  const payload={service_type:type,full_name:$('appName').value.trim(),game_nick:$('appNick').value.trim(),citizenship:$('appCitizenship').value.trim(),reason:$('appReason').value.trim(),extra:$('appExtra').value.trim()||null,visa_type:type==='visa'?$('visaType').value:null,visa_duration:type==='visa'?$('visaDuration').value:null};
-  const button=e.target.querySelector('button[type="submit"]');button.disabled=true;showMessage('formMessage','Отправляем заявление…');
-  const {error}=await db.from('applications').insert(payload);
-  button.disabled=false;
-  if(error){console.error(error);showMessage('formMessage','Не удалось отправить заявление. Проверьте подключение и настройки базы данных.');return}
-  e.target.reset();syncVisa();showMessage('formMessage','Заявление успешно отправлено.');
+ $('applicationForm').addEventListener('submit',e=>{
+  e.preventDefault();const type=$('serviceType').value;
+  if(!statuses[type]){$('formMessage').textContent='Приём заявлений по этой категории сейчас закрыт.';return}
+  const a={id:'PAL-'+Date.now().toString(36).toUpperCase(),type,name:$('appName').value.trim(),nick:$('appNick').value.trim(),citizenship:$('appCitizenship').value.trim(),reason:$('appReason').value.trim(),extra:$('appExtra').value.trim(),visaType:type==='visa'?$ ('visaType').value:'',duration:type==='visa'?$ ('visaDuration').value:'',status:'На рассмотрении',created:new Date().toLocaleString('ru-RU')};
+  apps.push(a);save();e.target.reset();syncVisa();$('formMessage').textContent='Заявление сохранено. Номер: '+a.id;renderApps();
  });
- $('adminLoginForm').addEventListener('submit',async e=>{
-  e.preventDefault();showMessage('adminLoginMessage','Выполняется вход…');
-  const {data,error}=await db.auth.signInWithPassword({email:$('adminEmail').value.trim(),password:$('adminPassword').value});
-  if(error){showMessage('adminLoginMessage','Не удалось войти. Проверьте почту и пароль.');return}
-  if(data.user?.id!==ADMIN_UID){await db.auth.signOut();showMessage('adminLoginMessage','У этой учётной записи нет прав администратора.');return}
-  showMessage('adminLoginMessage','');$('adminPassword').value='';setAdminUI(data.user);await loadStatuses();await loadApps();
- });
- $('adminLogout').addEventListener('click',async()=>{await db.auth.signOut();setAdminUI(null)});
- Object.keys(TYPES).forEach(k=>$('toggle-'+k).addEventListener('change',async e=>{
-  if(!isAdmin)return;
-  const {error}=await db.from('service_settings').update({is_open:e.target.checked}).eq('service_type',k);
-  if(error){alert('Не удалось изменить доступность услуги: '+error.message);await loadStatuses();return}
-  statuses[k]=e.target.checked;renderStatuses();
- }));
- db.auth.onAuthStateChange((_event,session)=>{
-  const user=session?.user;
-  if(user&&user.id===ADMIN_UID){setAdminUI(user)}else if(isAdmin){setAdminUI(null)}
- });
- renderStatuses();syncVisa();loadStatuses();verifySession();
+ Object.keys(TYPES).forEach(k=>$('toggle-'+k).addEventListener('change',e=>{statuses[k]=e.target.checked;save();renderStatuses()}));
+ $('adminToggle').addEventListener('click',()=>{$('adminPanel').classList.toggle('visible');$('adminToggle').textContent=$('adminPanel').classList.contains('visible')?'Скрыть панель администратора':'Открыть панель администратора';renderApps()});
+ $('exportApps').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({apps,statuses},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='palmora-applications.json';a.click();URL.revokeObjectURL(url)});
+ $('importApps').addEventListener('click',()=>$('importFile').click());
+ $('importFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.apps))throw new Error();apps=d.apps;statuses=Object.assign(statuses,d.statuses||{});save();renderApps();renderStatuses();alert('Данные импортированы.')}catch(err){alert('Не удалось прочитать файл JSON.')}e.target.value=''});
+ renderStatuses();renderApps();syncVisa();
 })();
 </script>
 
